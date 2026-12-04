@@ -38,6 +38,7 @@ static class W
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr CreateWindowEx(int ex,string cls,string n,int st,int x,int y,int w,int h,IntPtr p,IntPtr m,IntPtr i,IntPtr a);
  [DllImport("user32.dll")] public static extern bool DestroyWindow(IntPtr h);
  [DllImport("user32.dll")] public static extern bool InvalidateRect(IntPtr h,IntPtr r,bool e);
+ [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h,int x,int y,int w,int ht,bool r);
  [DllImport("kernel32.dll")] public static extern IntPtr GetModuleHandle(string n);
 
  [StructLayout(LayoutKind.Sequential)] public struct TP{public int f;public RECT d;public RECT s;public byte op;public int vis;public int co;}
@@ -76,10 +77,10 @@ class Canvas:Form
 
 class Preview:Form
 {
- public IntPtr t1,t2,t2app; public bool quiet;
+ public IntPtr mag,t2,t2app; public bool quiet;
  public Preview(Size v){ Text="Virtual screen"; BackColor=Color.Black; StartPosition=FormStartPosition.CenterScreen; ClientSize=new Size(800,800*v.Height/v.Width); try{ Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath); }catch{} }
  protected override void OnResize(EventArgs e){ base.OnResize(e); App.UpdPreview(); }
- protected override void OnFormClosed(FormClosedEventArgs e){ W.Unthumb(ref t1); W.Unthumb(ref t2); base.OnFormClosed(e); }
+ protected override void OnFormClosed(FormClosedEventArgs e){ W.Unthumb(ref t2); base.OnFormClosed(e); }
 }
 
 class Picker:Form
@@ -423,7 +424,7 @@ class App
 
  static void Tick(){
   if(mode!=2||cv==null)return;
-  if(vApp==IntPtr.Zero){ MagSetWindowSource(cv.mag,new RECT(srcR)); W.InvalidateRect(cv.mag,IntPtr.Zero,false); return; }
+  if(vApp==IntPtr.Zero){ MagSetWindowSource(cv.mag,new RECT(srcR)); W.InvalidateRect(cv.mag,IntPtr.Zero,false); if(pv!=null&&pv.mag!=IntPtr.Zero){ MagSetWindowSource(pv.mag,new RECT(srcR)); W.InvalidateRect(pv.mag,IntPtr.Zero,false); } return; }
   if(!W.IsWindow(vApp)){ Pick(null); Msg("The streamed application was closed."); return; }
   if(W.IsIconic(vApp))return;
   RECT c; W.GetClientRect(vApp,out c); var p=new PT(); W.ClientToScreen(vApp,ref p);
@@ -468,16 +469,19 @@ class App
   pv=new Preview(V.Size);
   pv.FormClosed+=(s,e)=>{ if(!pv.quiet){ showPv=false; Save(); } pv=null; };
   pv.Show();
-  IntPtr t1; W.DwmRegisterThumbnail(pv.Handle,cv.Handle,out t1); pv.t1=t1;
   Filter(); UpdPreview();
  }
 
  static void ClosePv(){ if(pv!=null){ pv.quiet=true; pv.Close(); } }
 
  public static void UpdPreview(){
-  if(pv==null||cv==null||pv.t1==IntPtr.Zero)return;
+  if(pv==null||cv==null)return;
   var R=W.Fit(V.Size,pv.ClientRectangle);
-  W.Thumb(pv.t1,R,false);
+  if(vApp==IntPtr.Zero){
+   if(pv.mag==IntPtr.Zero){ pv.mag=W.CreateWindowEx(0,"Magnifier","",0x50000000,0,0,1,1,pv.Handle,IntPtr.Zero,GetModuleHandle(null),IntPtr.Zero); MagSetWindowFilterList(pv.mag,0,1,new[]{pv.Handle}); }
+   W.MoveWindow(pv.mag,R.X,R.Y,R.Width,R.Height,true);
+   float s=(float)R.Width/srcR.Width; var t=new MAGT(); t.v=new float[]{s,0,0,0,s,0,0,0,1}; MagSetWindowTransform(pv.mag,ref t);
+  } else if(pv.mag!=IntPtr.Zero){ W.DestroyWindow(pv.mag); pv.mag=IntPtr.Zero; }
   if(vApp!=pv.t2app){ IntPtr t2=pv.t2; W.Unthumb(ref t2); pv.t2app=vApp; if(vApp!=IntPtr.Zero) W.DwmRegisterThumbnail(pv.Handle,vApp,out t2); pv.t2=t2; }
   if(pv.t2!=IntPtr.Zero&&!lastA.IsEmpty){
    double k=(double)R.Width/V.Width; var q=map;
