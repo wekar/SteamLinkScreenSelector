@@ -6,6 +6,7 @@ set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
 
 "%CSC%" /nologo /target:winexe /win32icon:app.ico /out:..\SteamLinkScreenSelector.exe ^
   /reference:System.Windows.Forms.dll /reference:System.Drawing.dll ^
+  /resource:vdd\MttVDD.inf,MttVDD.inf /resource:vdd\MttVDD.cat,MttVDD.cat /resource:vdd\MttVDD.dll,MttVDD.dll ^
   SteamLinkScreenSelector.cs
 
 if %ERRORLEVEL%==0 (
